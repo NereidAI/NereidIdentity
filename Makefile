@@ -73,6 +73,7 @@ helm-dep: ## Update chart dependencies from the upstream chart repositories
 helm-lint: ## Lint the chart with defaults and the committed example values
 	helm lint $(CHART_DIR)
 	helm lint $(CHART_DIR) -f $(CHART_DIR)/values-k3s-example.yaml
+	helm lint $(CHART_DIR) -f $(CHART_DIR)/values-backup-s3-example.yaml
 
 .PHONY: helm-template
 helm-template: ## Render the chart (example values by default; VALUES= for site values)

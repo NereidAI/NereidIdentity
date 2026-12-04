@@ -1,0 +1,23 @@
+{{- /*
+Copyright (C) 2026 YIQISOFT
+SPDX-License-Identifier: Apache-2.0
+
+Optional nightly full backup for the Keycloak CNPG Cluster. Renders only when
+postgresql.cluster.backup.enabled=true; continuous WAL archiving is configured
+on the Cluster itself, so point-in-time recovery works between scheduled runs.
+*/ -}}
+{{- if and .Values.postgresql.enabled .Values.postgresql.cluster.backup.enabled }}
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ include "nereididentity.fullname" . }}-pg-backup
+  labels:
+    {{- include "nereididentity.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+spec:
+  schedule: {{ .Values.postgresql.cluster.backup.schedule | quote }}
+  backupOwnerReference: self
+  target: primary
+  cluster:
+    name: {{ .Values.postgresql.cluster.name | default "keycloak-db" }}
+{{- end }}

@@ -140,6 +140,34 @@ postgresql:
     postgresql:
       parameters:
         max_connections: "100"
+    # Optional pgBackRest backups to an S3-compatible object store. Disabled
+    # by default: the bucket and credentials are environment-specific. The
+    # chart references an existing credentials Secret by name and never
+    # embeds the keys. Enabling starts continuous WAL archiving (PITR) and
+    # renders a ScheduledBackup full-backup cron.
+    backup:
+      enabled: false
+      # Six-field cron (including seconds); the CNPG operator evaluates it in
+      # UTC, so 03:00 here is 03:00 UTC regardless of node time zone.
+      schedule: "0 0 3 * * *"
+      retentionPolicy: "30d"
+      s3:
+        # Required when enabled: s3://bucket[/prefix].
+        destinationPath: ""
+        # Required for MinIO/SeaweedFS and other non-AWS endpoints; leave
+        # empty for real AWS S3.
+        endpointURL: ""
+        region: "us-east-1"
+        # Required when enabled: name of an existing Secret in the release
+        # namespace holding the two keys below.
+        credentialsSecret: ""
+        accessKeyIdKey: ACCESS_KEY_ID
+        secretAccessKeyKey: ACCESS_SECRET_KEY
+      wal:
+        maxParallel: 4
+      data:
+        compression: gzip
+        jobs: 2
 
   # Basic-auth Secret pg-keycloak-credentials is generated from this password.
   bootstrap:

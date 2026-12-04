@@ -114,3 +114,24 @@ realm import or admin automation.
   corrected Secret is installed. Never delete a non-empty realm as an upgrade
   shortcut; such an installation requires a separately reviewed Admin API
   migration that restores the complete built-in scopes and their bindings.
+
+## 7. Native `barmanObjectStore` backups are deprecated; do not upgrade past CNPG 1.30 alone
+
+- **Symptom:** the CloudNativePG 1.30 operator logs a deprecation warning for
+  native Barman Cloud support. This chart's backup seam renders
+  `spec.backup.barmanObjectStore` and `spec.backup.retentionPolicy`, both of
+  which upstream marks deprecated.
+- **Root cause:** since CloudNativePG 1.26, backup responsibility is moving to
+  CNPG-I plugins; the in-image `barman-cloud-*` tools and the native
+  `barmanObjectStore` configuration are superseded by the **Barman Cloud
+  Plugin** (`method: plugin` plus `pluginConfiguration`), which also owns
+  retention policies. Upstream documents removal in a future release; the suite
+  plans to complete the migration before adopting operator 1.31.
+- **Permanent rule:** keep the operator and operand pinned to the 1.30 line
+  until the Barman Cloud Plugin is deployed cluster-wide and every product
+  chart sharing the operator (all four suite databases use the same pattern)
+  has migrated its backup seam together — this is a cluster-level change, not
+  a per-product chart bump. The migration reworks
+  `templates/cnpg-cluster.yaml` and the `postgresql.cluster.backup` values
+  block; follow the upstream guide at
+  <https://cloudnative-pg.io/plugin-barman-cloud/docs/migration/>.
