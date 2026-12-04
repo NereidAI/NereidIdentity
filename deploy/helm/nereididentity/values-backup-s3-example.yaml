@@ -1,0 +1,45 @@
+# Copyright (C) 2026 YIQISOFT
+# SPDX-License-Identifier: Apache-2.0
+#
+# Opt-in pgBackRest backups for keycloak-db, layered on top of
+# values-k3s-example.yaml (or any site values file):
+#
+#   helm upgrade nereididentity deploy/helm/nereididentity \
+#     --namespace nereididentity --skip-crds \
+#     -f values-k3s-example.yaml -f values-backup-s3-example.yaml
+#
+# Prerequisite (operator-owned, never rendered by this chart): create the
+# credentials Secret in the release namespace first.
+#
+#   kubectl create secret generic pg-backup-s3 -n nereididentity \
+#     --from-literal=ACCESS_KEY_ID=... \
+#     --from-literal=ACCESS_SECRET_KEY=...
+#
+# Enabling this block starts continuous WAL archiving (point-in-time
+# recovery) and renders a nightly ScheduledBackup full backup.
+postgresql:
+  cluster:
+    # Scale the single-instance default to a three-instance HA cluster on
+    # node-local block storage. Each replica must use an independent failure
+    # domain; never put more than one PGDATA replica on a single NFS server.
+    instances: 3
+    storage:
+      storageClass: local-path
+    backup:
+      enabled: true
+      # Six-field cron (including seconds), evaluated in UTC by the CNPG
+      # operator: 03:00 UTC every night.
+      schedule: "0 0 3 * * *"
+      retentionPolicy: "30d"
+      s3:
+        destinationPath: "s3://pgbackrest/keycloak"
+        # Non-AWS S3 endpoints (MinIO, SeaweedFS) require an explicit URL.
+        endpointURL: "http://seaweedfs-s3.nereidforge.svc.cluster.local:8333"
+        region: "us-east-1"
+        # Name of an existing Secret in this namespace.
+        credentialsSecret: "pg-backup-s3"
+      wal:
+        maxParallel: 4
+      data:
+        compression: gzip
+        jobs: 2

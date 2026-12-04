@@ -9,6 +9,16 @@ chart is needed. Disabled together with the operator via postgresql.enabled.
 */ -}}
 {{- if .Values.postgresql.enabled }}
 {{- $cluster := .Values.postgresql.cluster }}
+{{- with $cluster.backup }}
+{{- if .enabled }}
+{{- if not .s3.destinationPath }}
+{{- fail "postgresql.cluster.backup.enabled requires s3.destinationPath (e.g. s3://bucket/prefix)" }}
+{{- end }}
+{{- if not .s3.credentialsSecret }}
+{{- fail "postgresql.cluster.backup.enabled requires s3.credentialsSecret: the name of an existing Secret with the S3 access keys" }}
+{{- end }}
+{{- end }}
+{{- end }}
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -37,5 +47,32 @@ spec:
       {{- range $k, $v := . }}
       {{ $k }}: {{ $v | quote }}
       {{- end }}
+  {{- end }}
+  {{- with $cluster.backup }}
+  {{- if .enabled }}
+  # pgBackRest against S3-compatible object storage. WAL archiving starts
+  # once the Cluster is ready; the companion ScheduledBackup drives full
+  # backups. Credentials are referenced from an operator-managed Secret by
+  # name, never embedded in values.
+  backup:
+    barmanObjectStore:
+      destinationPath: {{ .s3.destinationPath | quote }}
+      {{- with .s3.endpointURL }}
+      endpointURL: {{ . | quote }}
+      {{- end }}
+      s3Credentials:
+        accessKeyId:
+          name: {{ .s3.credentialsSecret }}
+          key: {{ .s3.accessKeyIdKey }}
+        secretAccessKey:
+          name: {{ .s3.credentialsSecret }}
+          key: {{ .s3.secretAccessKeyKey }}
+      wal:
+        maxParallel: {{ .wal.maxParallel }}
+      data:
+        compression: {{ .data.compression }}
+        jobs: {{ .data.jobs }}
+    retentionPolicy: {{ .retentionPolicy | quote }}
+  {{- end }}
   {{- end }}
 {{- end }}

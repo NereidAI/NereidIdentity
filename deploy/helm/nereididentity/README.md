@@ -62,6 +62,34 @@ others). This is fixed and not overridden, even for lab/POC installs.
 
 Issuer URL: `https://sso.example.org/auth/realms/nereidai`.
 
+## Database high availability and backups
+
+`keycloak-db` defaults to a single instance. For production, scale it to a
+three-instance CloudNativePG cluster on node-local block storage and enable
+pgBackRest backups; `values-backup-s3-example.yaml` is the documented overlay
+and renders only when `postgresql.cluster.backup.enabled=true`.
+
+- Credentials stay outside Helm: the chart references an existing Secret
+  (`pg-backup-s3` by default) holding `ACCESS_KEY_ID`/`ACCESS_SECRET_KEY`.
+  Create it with `kubectl create secret` before the upgrade; the chart never
+  embeds or creates the S3 keys.
+- Enabling backups starts continuous WAL archiving to an S3-compatible bucket
+  (point-in-time recovery) plus a nightly `ScheduledBackup` full backup under
+  the retention policy. The six-field cron is evaluated in UTC by the CNPG
+  operator.
+- Render-time validation fails fast when backup is enabled without
+  `s3.destinationPath` or `s3.credentialsSecret`, instead of silently
+  producing a cluster with no backups.
+- Storage rule: every PGDATA replica needs an independent failure domain.
+  Node-local storage (`local-path`) or block volumes are the supported modes;
+  a single NFS server must never back more than one replica.
+- Recovery uses the Cluster `bootstrap.recovery` flow against the same object
+  store; schedule periodic restore drills — untested backups are not backups.
+- The native `barmanObjectStore` integration is deprecated upstream (since
+  CNPG 1.26, removal planned in a future release); stay on the 1.30 operator
+  line until the cluster-wide Barman Cloud Plugin migration lands. See
+  `docs/pitfalls.md` section 7 for the boundary and the migration guide.
+
 ## Realm lifecycle
 
 Keycloak starts with `--import-realm` and mounts the rendered realm JSON at
